@@ -1,0 +1,77 @@
+{
+  "autoCompactEnabled": true,
+  "permissions": {
+    "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Bash(rtk*)",
+      "Bash(git add*)",
+      "Bash(git commit*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(pwd)",
+      "Bash(ls*)"
+    ],
+    "deny": [
+      "Bash(git push*)",
+      "Bash(rm*)",
+      "Bash(git reset*)",
+      "Bash(git branch -D*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); cmd=$(printf '%s' \"$input\" | jq -r '.tool_input.command // \"\"'); if printf '%s' \"$cmd\" | grep -qw 'sed'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"sed is banned. Use the Read tool with offset/limit parameters instead.\"}}'; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); firstline=$(printf '%s' \"$input\" | jq -r '.tool_input.command // \"\"' | head -1); if printf '%s' \"$firstline\" | grep -qE ' && | ; '; then if ! printf '%s' \"$firstline\" | grep -qE '^cd [^;]+ && [^;&]+$'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Compound bash command detected (&& or ;). Issue each as a separate Bash tool call instead.\"}}'; fi; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/check-gstack.sh\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"PLAN.md\" ]; then echo '{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"PLAN.md exists. Read it with the Read tool, then orient the user: (1) active phase and its goal, (2) first unchecked task, (3) task after that. Ask if they want to continue or have something else in mind.\"}}'; else echo '{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"No PLAN.md found. Proceed normally.\"}}'; fi",
+            "statusMessage": "Loading project plan..."
+          }
+        ]
+      }
+    ]
+  }
+}

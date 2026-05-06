@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+ok()   { echo -e "${GREEN}✓${NC} $*"; }
+warn() { echo -e "${YELLOW}!${NC} $*"; }
+fail() { echo -e "${RED}✗${NC} $*"; exit 1; }
+info() { echo -e "${CYAN}→${NC} $*"; }
+
+echo "Installing claude setup..."
+echo "Target: $CLAUDE_DIR"
+echo ""
+
+# ── Prerequisites ──────────────────────────────────────────────────────────────
+
+# RTK — https://github.com/rtk-ai/rtk
+if ! command -v rtk &>/dev/null; then
+  fail "rtk not found. Install: https://github.com/rtk-ai/rtk"
+fi
+ok "rtk $(rtk --version 2>/dev/null || echo '(version unknown)')"
+
+# gstack — https://github.com/garrytan/gstack
+if [ ! -d "$HOME/.claude/skills/gstack/bin" ]; then
+  warn "gstack not installed."
+  info "Install: git clone --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup --team"
+  echo ""
+  read -rp "Continue without gstack? [y/N] " ans
+  [[ "$ans" =~ ^[Yy]$ ]] || exit 1
+else
+  ok "gstack found"
+fi
+
+# caveman — https://github.com/juliusbrussee/caveman
+CAVEMAN_HOOK="$CLAUDE_DIR/hooks/caveman-activate.js"
+if [ ! -f "$CAVEMAN_HOOK" ]; then
+  warn "caveman not installed."
+  info "Install: https://github.com/juliusbrussee/caveman"
+  echo ""
+  read -rp "Continue without caveman? [y/N] " ans
+  [[ "$ans" =~ ^[Yy]$ ]] || exit 1
+else
+  ok "caveman found"
+fi
+
+# jq (needed for settings merge)
+if ! command -v jq &>/dev/null; then
+  fail "jq not found. Install: apt install jq / brew install jq"
+fi
+ok "jq $(jq --version)"
+
+echo ""
+
+# ── Project hooks ──────────────────────────────────────────────────────────────
+
+mkdir -p "$CLAUDE_DIR/hooks"
+for f in "$REPO_DIR/hooks/"*; do
+  name="$(basename "$f")"
+  dest="$CLAUDE_DIR/hooks/$name"
+  if [ -f "$dest" ]; then
+    cp "$dest" "$dest.bak"
+    warn "hooks/$name already exists — overwriting (backup at $dest.bak)"
+  fi
+  cp "$f" "$dest"
+  [[ "$f" == *.sh ]] && chmod +x "$dest"
+done
+ok "hooks installed"
+
+# ── Global CLAUDE.md ───────────────────────────────────────────────────────────
+
+if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
+  warn "~/.claude/CLAUDE.md already exists — not overwriting"
+  cp "$REPO_DIR/global/CLAUDE.md" "$CLAUDE_DIR/claude-base.md"
+  info "Global rules saved to ~/.claude/claude-base.md — add '@$CLAUDE_DIR/claude-base.md' to your CLAUDE.md manually"
+else
+  cp "$REPO_DIR/global/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.md"
+  ok "~/.claude/CLAUDE.md installed"
+fi
+
+# ── Global settings.json ───────────────────────────────────────────────────────
+
+SETTINGS="$CLAUDE_DIR/settings.json"
+NEW_SETTINGS="$REPO_DIR/global/settings.json"
+
+if [ ! -f "$SETTINGS" ]; then
+  cp "$NEW_SETTINGS" "$SETTINGS"
+  ok "~/.claude/settings.json installed"
+else
+  MERGED=$(jq -s '
+    .[0] as $existing |
+    .[1] as $new |
+    $existing * $new |
+    . + {
+      hooks: (
+        ($existing.hooks // {}) as $eh |
+        ($new.hooks // {}) as $nh |
+        {
+          PreToolUse:       (($eh.PreToolUse       // []) + ($nh.PreToolUse       // []) | unique_by(.hooks[0].command)),
+          SessionStart:     (($eh.SessionStart     // []) + ($nh.SessionStart     // []) | unique_by(.hooks[0].command)),
+          UserPromptSubmit: (($eh.UserPromptSubmit // []) + ($nh.UserPromptSubmit // []) | unique_by(.hooks[0].command))
+        }
+      )
+    }
+  ' "$SETTINGS" "$NEW_SETTINGS")
+  cp "$SETTINGS" "$SETTINGS.bak"
+  echo "$MERGED" > "$SETTINGS"
+  ok "~/.claude/settings.json merged (backup at settings.json.bak)"
+fi
+
+# ── Done ───────────────────────────────────────────────────────────────────────
+
+echo ""
+ok "Done. Restart Claude Code to apply."
+echo ""
+echo "New project setup:"
+echo "  mkdir -p .claude/hooks .claude/commands"
+echo "  cp $REPO_DIR/templates/project-CLAUDE.md CLAUDE.md"
+echo "  cp $REPO_DIR/templates/project-settings.json .claude/settings.json"
+echo "  cp $REPO_DIR/hooks/check-gstack.sh .claude/hooks/"
+echo "  cp $REPO_DIR/templates/commands/start.md .claude/commands/"
