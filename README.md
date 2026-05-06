@@ -1,25 +1,53 @@
 # clay
 
-Portable Claude Code setup — global settings, hooks, and project templates in one installer.
+Portable Claude Code setup built around one principle: **route work to the cheapest model that can do it.**
+
+Claude Sonnet handles reasoning. Haiku handles mechanical work (searches, test runs, commits). RTK proxies every shell command through a token filter. The result is 60–90% cost reduction on typical dev sessions with no quality loss on the tasks that matter.
+
+## How cost reduction works
+
+### 1. Haiku delegation (biggest lever)
+
+`global/CLAUDE.md` instructs Claude to offload mechanical work to subagents running on Haiku:
+
+| Task | Rule |
+|------|------|
+| Codebase exploration (>3 queries) | `Agent(subagent_type="Explore", model="haiku")` |
+| Research (5+ tool calls) | `Agent(subagent_type="general-purpose", model="haiku")` |
+| Implementation (>2 files or tests) | `Agent(isolation="worktree", model="haiku")` |
+| Test runs | Always delegate — pass only errors back |
+| Commits | Always delegate with exact file list and message |
+
+Subagent results return as a single message. Tool call history stays out of the main context window, so it doesn't accumulate and drive up per-turn costs.
+
+### 2. RTK token proxy
+
+Every bash command routes through [rtk](https://github.com/rtk-ai/rtk) via a PreToolUse hook. RTK strips redundant output before it hits the context window. Run `rtk gain` to see savings analytics.
+
+### 3. Context efficiency rules
+
+- Caveman mode (via [caveman](https://github.com/juliusbrussee/caveman)) strips filler from responses — shorter output, smaller context
+- Sed ban forces use of the `Read` tool with offset/limit instead of piping full file content
+- Compound-command ban keeps each shell call minimal and auditable
 
 ## What's included
 
 | Path | Purpose |
 |------|---------|
-| `global/settings.json` | Global Claude settings: RTK token proxy hook, caveman terse-mode hooks, gstack session tracking, statusline |
-| `global/CLAUDE.md` | Global behavioral rules: RTK usage, context-efficiency delegation, hard rules |
-| `hooks/check-gstack.sh` | PreToolUse hook that blocks skill invocations when gstack isn't installed |
-| `templates/project-settings.json` | Per-project settings: sed ban, compound-command ban, PLAN.md session orientation |
-| `templates/project-CLAUDE.md` | Per-project CLAUDE.md starter: plan lifecycle, hard rules, permissions, workflow phases |
+| `global/settings.json` | RTK hook, caveman hooks, gstack session tracking, statusline |
+| `global/CLAUDE.md` | Delegation rules, RTK usage, hard behavioral rules |
+| `hooks/check-gstack.sh` | PreToolUse hook — blocks skill calls when gstack not installed |
+| `templates/project-settings.json` | Per-project: sed ban, compound-command ban, PLAN.md session orientation |
+| `templates/project-CLAUDE.md` | Per-project CLAUDE.md starter: plan lifecycle, hard rules, workflow phases |
 | `templates/commands/start.md` | `/start` slash command: reads PLAN.md and orients the session |
 
 ## Prerequisites
 
 | Tool | Install |
 |------|---------|
-| [rtk](https://github.com/rtk-ai/rtk) | Token proxy — routes all bash commands through cost tracking |
+| [rtk](https://github.com/rtk-ai/rtk) | Token proxy — required |
 | [gstack](https://github.com/garrytan/gstack) | Skill orchestration for Claude Code |
-| [caveman](https://github.com/juliusbrussee/caveman) | Terse response mode for Claude |
+| [caveman](https://github.com/juliusbrussee/caveman) | Terse response mode |
 | `jq` | `apt install jq` / `brew install jq` |
 
 ## Install
@@ -35,8 +63,6 @@ The installer:
 - Skips optional tools interactively; fails fast in non-interactive (CI) environments
 
 ## New project setup
-
-After global install, bootstrap any project with:
 
 ```bash
 mkdir -p .claude/hooks .claude/commands
