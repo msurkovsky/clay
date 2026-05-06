@@ -91,6 +91,31 @@ else
   ok "hooks installed"
 fi
 
+# ── Global agents ──────────────────────────────────────────────────────────────
+
+GLOBAL_AGENTS=()
+shopt -s nullglob
+for f in "$REPO_DIR/global/agents/"*.md; do
+  GLOBAL_AGENTS+=("$f")
+done
+shopt -u nullglob
+
+if [ ${#GLOBAL_AGENTS[@]} -eq 0 ]; then
+  warn "No global agents to install."
+else
+  mkdir -p "$CLAUDE_DIR/agents"
+  for f in "${GLOBAL_AGENTS[@]}"; do
+    name="$(basename "$f")"
+    dest="$CLAUDE_DIR/agents/$name"
+    if [ -f "$dest" ]; then
+      cp "$dest" "$dest.bak"
+      warn "agents/$name already exists — overwriting (backup at $dest.bak)"
+    fi
+    cp "$f" "$dest"
+  done
+  ok "agents installed (${#GLOBAL_AGENTS[@]})"
+fi
+
 # ── Global CLAUDE.md ───────────────────────────────────────────────────────────
 
 if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
