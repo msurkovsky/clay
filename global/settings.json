@@ -1,5 +1,6 @@
 {
   "autoCompactEnabled": true,
+  "model": "sonnet",
   "effortLevel": "medium",
   "theme": "dark-daltonized",
   "terminalProgressBarEnabled": false,
