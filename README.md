@@ -1,12 +1,12 @@
 # clay
 
-Portable Claude Code setup built around one principle: **route work to the cheapest model that can do it.**
+Portable Claude Code setup built around two goals: **cut session costs** and **ship quality the first time**.
 
-Claude Sonnet handles reasoning. Haiku handles mechanical work (searches, test runs, commits). RTK proxies every shell command through a token filter. The result is 60–90% cost reduction on typical dev sessions with no quality loss on the tasks that matter.
+## Cost reduction
 
-## How cost reduction works
+Claude Sonnet handles reasoning. Haiku handles mechanical work. RTK filters command output before it reaches the context window. Together: 60–90% cost reduction on typical dev sessions.
 
-### 1. Haiku delegation (biggest lever)
+### Haiku delegation (biggest lever)
 
 `global/CLAUDE.md` instructs Claude to offload mechanical work to subagents running on Haiku:
 
@@ -20,15 +20,19 @@ Claude Sonnet handles reasoning. Haiku handles mechanical work (searches, test r
 
 Subagent results return as a single message. Tool call history stays out of the main context window, so it doesn't accumulate and drive up per-turn costs.
 
-### 2. RTK token proxy
+### RTK token proxy
 
 Every bash command routes through [rtk](https://github.com/rtk-ai/rtk) via a PreToolUse hook. RTK strips redundant output before it hits the context window. Run `rtk gain` to see savings analytics.
 
-### 3. Context efficiency rules
+### Context efficiency
 
 - Caveman mode (via [caveman](https://github.com/juliusbrussee/caveman)) strips filler from responses — shorter output, smaller context
 - Sed ban forces use of the `Read` tool with offset/limit instead of piping full file content
 - Compound-command ban keeps each shell call minimal and auditable
+
+## Quality
+
+[gstack](https://github.com/garrytan/gstack) adds structured skills (`/review`, `/investigate`, `/qa`, `/plan-eng-review`, ...) that run systematic workflows Claude wouldn't run on its own. The connection to cost is indirect but real: catching design issues before implementation, or bugs before they reach production, is cheaper than fixing them after. gstack is optional — the cost-reduction setup works without it.
 
 ## What's included
 
