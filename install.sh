@@ -119,7 +119,7 @@ else
       hooks: (
         ($existing.hooks // {}) as $eh |
         ($new.hooks // {}) as $nh |
-        ([$eh | keys, $nh | keys] | add | unique) as $all_keys |
+        (($eh | keys) + ($nh | keys) | unique) as $all_keys |
         $all_keys | reduce .[] as $k ({}; . + {
           ($k): (($eh[$k] // []) + ($nh[$k] // []) | unique_by(.hooks[0].command))
         })
