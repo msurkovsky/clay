@@ -4,19 +4,20 @@ Portable Claude Code setup built around two goals: **cut session costs** and **s
 
 ## Cost reduction
 
-Claude Sonnet handles reasoning. Haiku handles mechanical work. RTK filters command output before it reaches the context window. Together: 60–90% cost reduction on typical dev sessions.
+Claude Sonnet handles reasoning (pinned globally). Haiku handles mechanical work via named subagents. RTK filters command output before it reaches the context window. Together: 60–90% cost reduction on typical dev sessions.
 
-### Haiku delegation (biggest lever)
+### Named agents (biggest lever)
 
-`global/CLAUDE.md` instructs Claude to offload mechanical work to subagents running on Haiku:
+Four role-based agents in `global/agents/` handle always-mechanical work. All pinned to Haiku in their frontmatter — names reflect role, not model, so a future model swap doesn't require renaming.
 
-| Task | Rule |
-|------|------|
-| Codebase exploration (>3 queries) | `Agent(subagent_type="Explore", model="haiku")` |
-| Research (5+ tool calls) | `Agent(subagent_type="general-purpose", model="haiku")` |
-| Implementation (>2 files or tests) | `Agent(isolation="worktree", model="haiku")` |
-| Test runs | Always delegate — pass only errors back |
-| Commits | Always delegate with exact file list and message |
+| Agent | Purpose |
+|-------|---------|
+| `explore` | Codebase search spanning more than 3 queries |
+| `research` | Multi-step investigation, 5+ tool calls (may include web sources) |
+| `test-runner` | Run tests in isolated context, return outcome only |
+| `committer` | `git add` + `git commit` with caller-supplied files and message |
+
+Implementation tasks intentionally stay as raw `Agent(isolation="worktree", model=...)` calls — implementation can need either Haiku (mechanical) or Sonnet (design/reasoning), so the caller picks per task.
 
 Subagent results return as a single message. Tool call history stays out of the main context window, so it doesn't accumulate and drive up per-turn costs.
 
@@ -38,8 +39,9 @@ Every bash command routes through [rtk](https://github.com/rtk-ai/rtk) via a Pre
 
 | Path | Purpose |
 |------|---------|
-| `global/settings.json` | RTK hook, caveman hooks, gstack session tracking, statusline |
-| `global/CLAUDE.md` | Delegation rules, RTK usage, hard behavioral rules |
+| `global/settings.json` | Sonnet model pin, RTK hook, caveman hooks, gstack session tracking, statusline |
+| `global/CLAUDE.md` | Named-agent pointer, RTK usage, hard behavioral rules — installed as `~/.claude/CLAUDE.md` on a fresh setup, or as `~/.claude/claude-base.md` (auto-imported via `@`) when one already exists |
+| `global/agents/*.md` | Four named Haiku agents: `explore`, `research`, `test-runner`, `committer` |
 | `hooks/check-gstack.sh` | PreToolUse hook — blocks skill calls when gstack not installed |
 | `templates/project-settings.json` | Per-project: sed ban, compound-command ban, PLAN.md session orientation |
 | `templates/project-CLAUDE.md` | Per-project CLAUDE.md starter: plan lifecycle, hard rules, workflow phases |
@@ -61,8 +63,9 @@ Every bash command routes through [rtk](https://github.com/rtk-ai/rtk) via a Pre
 ```
 
 The installer:
-- Copies hooks to `~/.claude/hooks/`
-- Installs or merges `~/.claude/CLAUDE.md` and `~/.claude/settings.json`
+- Copies hooks to `~/.claude/hooks/` and named agents to `~/.claude/agents/`
+- On a fresh setup: installs `~/.claude/CLAUDE.md` and `~/.claude/settings.json` directly
+- On an existing setup: merges `settings.json` (jq-based, dedupes hooks); refreshes `~/.claude/claude-base.md` with clay's content and auto-injects `@import` into your existing `~/.claude/CLAUDE.md` if not already present (idempotent across re-runs)
 - Backs up any existing settings before overwriting (`settings.json.bak`)
 - Skips optional tools interactively; fails fast in non-interactive (CI) environments
 
