@@ -118,12 +118,26 @@ fi
 
 # ── Global CLAUDE.md ───────────────────────────────────────────────────────────
 
-if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
-  warn "~/.claude/CLAUDE.md already exists — not overwriting"
-  cp "$REPO_DIR/global/CLAUDE.md" "$CLAUDE_DIR/claude-base.md"
-  info "Global rules saved to ~/.claude/claude-base.md — add '@$CLAUDE_DIR/claude-base.md' to your CLAUDE.md manually"
+CLAUDE_BASE="$CLAUDE_DIR/claude-base.md"
+USER_CLAUDE_MD="$CLAUDE_DIR/CLAUDE.md"
+IMPORT_MARKER="<!-- clay-managed: claude-base import -->"
+
+if [ -f "$USER_CLAUDE_MD" ]; then
+  # claude-base.md is fully managed by clay — refresh on every install
+  cp "$REPO_DIR/global/CLAUDE.md" "$CLAUDE_BASE"
+
+  # Inject @import only if not already present (idempotent)
+  if grep -qF "claude-base.md" "$USER_CLAUDE_MD"; then
+    ok "~/.claude/CLAUDE.md already imports claude-base.md (refreshed)"
+  else
+    {
+      printf '\n%s\n' "$IMPORT_MARKER"
+      printf '@%s\n' "$CLAUDE_BASE"
+    } >> "$USER_CLAUDE_MD"
+    ok "Appended clay-base import to ~/.claude/CLAUDE.md"
+  fi
 else
-  cp "$REPO_DIR/global/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.md"
+  cp "$REPO_DIR/global/CLAUDE.md" "$USER_CLAUDE_MD"
   ok "~/.claude/CLAUDE.md installed"
 fi
 
