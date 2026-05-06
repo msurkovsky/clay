@@ -2,15 +2,18 @@
 
 All bash commands route through `rtk` automatically via the PreToolUse hook. See `rtk gain` for savings analytics. RTK is a prerequisite — install separately before using this setup.
 
-## Context Efficiency
+## Delegation — Keep Main Context Small
 
-Spawn subagents to keep the main context window small. Tool call history accumulates fast — delegation is the primary cost lever.
+Tool-call history accumulates fast. Delegate aggressively. Named agents available:
 
-- **Codebase exploration**: any search spanning more than 3 queries → spawn `Agent(subagent_type="Explore", model="haiku")`. Results return as one message; tool calls don't accumulate.
-- **Research tasks**: investigating a question that requires 5+ tool calls → delegate to `Agent(subagent_type="general-purpose", model="haiku")`.
-- **Implementation tasks**: editing more than 2 files or running tests → spawn `Agent(isolation="worktree", model="haiku")` (Haiku-eligible tasks) or `Agent(isolation="worktree")` (Sonnet). The sub-agent does all file reads, edits, test runs, linting, and commits in its own isolated context.
-- **Test runs**: never run tests directly — always delegate to `Agent(model="haiku")`. Pass only non-empty output (errors) back.
-- **Commits**: never run git commands directly — always delegate to `Agent(model="haiku")` with the exact file list and commit message.
+- `explore` — codebase search spanning more than 3 queries
+- `research` — multi-step investigation, 5+ tool calls, may include web sources
+- `test-runner` — run tests in isolated context, return outcome only
+- `committer` — `git add` + `git commit` with caller-supplied file list and message
+
+For implementation work (more than 2 files or running tests as part of the work), use raw `Agent(isolation="worktree", model=...)` so the model can be picked per task: `model="haiku"` for mechanical changes, `model="sonnet"` for design or reasoning.
+
+Never run tests or git commands directly — always delegate.
 
 ## Hard Rules
 

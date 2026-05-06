@@ -36,7 +36,7 @@ Goal: replace the delegation table with real agents Claude can invoke by name. C
 
 - [x] **Update `install.sh`** to copy `global/agents/*.md` → `~/.claude/agents/`.
 
-- [ ] **Slim `global/CLAUDE.md`.** Drop delegation table. Replace with: "For exploration, research, implementation, testing, commits — use named agents (`explore-haiku`, `research-haiku`, `impl-haiku`, ...). They run on Haiku in isolated context." Keep hard rules section.
+- [x] **Slim `global/CLAUDE.md`.** Drop delegation table. Replace with named-agent pointer (`explore`, `research`, `test-runner`, `committer`) + raw `Agent(isolation="worktree", model=...)` guidance for implementation. Keep hard rules section.
 
 - [ ] **Mirror to `templates/project-CLAUDE.md`.** Same agent references; project-specific content stays.
 
