@@ -58,20 +58,32 @@ ok "jq $(jq --version)"
 
 echo ""
 
-# ── Project hooks ──────────────────────────────────────────────────────────────
+# ── Global hooks (excludes project-only hooks like check-gstack.sh) ────────────
 
-mkdir -p "$CLAUDE_DIR/hooks"
+GLOBAL_HOOKS=()
+shopt -s nullglob
 for f in "$REPO_DIR/hooks/"*; do
-  name="$(basename "$f")"
-  dest="$CLAUDE_DIR/hooks/$name"
-  if [ -f "$dest" ]; then
-    cp "$dest" "$dest.bak"
-    warn "hooks/$name already exists — overwriting (backup at $dest.bak)"
-  fi
-  cp "$f" "$dest"
-  [[ "$f" == *.sh ]] && chmod +x "$dest"
+  [[ "$(basename "$f")" == "check-gstack.sh" ]] && continue
+  GLOBAL_HOOKS+=("$f")
 done
-ok "hooks installed"
+shopt -u nullglob
+
+if [ ${#GLOBAL_HOOKS[@]} -eq 0 ]; then
+  warn "No global hooks to install."
+else
+  mkdir -p "$CLAUDE_DIR/hooks"
+  for f in "${GLOBAL_HOOKS[@]}"; do
+    name="$(basename "$f")"
+    dest="$CLAUDE_DIR/hooks/$name"
+    if [ -f "$dest" ]; then
+      cp "$dest" "$dest.bak"
+      warn "hooks/$name already exists — overwriting (backup at $dest.bak)"
+    fi
+    cp "$f" "$dest"
+    [[ "$f" == *.sh ]] && chmod +x "$dest"
+  done
+  ok "hooks installed"
+fi
 
 # ── Global CLAUDE.md ───────────────────────────────────────────────────────────
 
@@ -96,7 +108,7 @@ else
   MERGED=$(jq -s '
     .[0] as $existing |
     .[1] as $new |
-    $existing * $new |
+    $new * $existing |
     . + {
       hooks: (
         ($existing.hooks // {}) as $eh |
