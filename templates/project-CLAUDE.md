@@ -63,13 +63,18 @@ When a plan is complete, archive it: `git mv PLAN.md .archive/YYYY-MM_<name>.md`
 
 ---
 
-## Context Efficiency
+## Delegation — Keep Main Context Small
 
-- **Codebase exploration:** more than 3 queries → `Agent(subagent_type="Explore", model="haiku")`
-- **Research tasks:** 5+ tool calls needed → `Agent(subagent_type="general-purpose", model="haiku")`
-- **Implementation tasks:** editing more than 2 files or running tests → `Agent(isolation="worktree", model="haiku")` or `Agent(isolation="worktree")` for Sonnet tasks
-- **Test runs:** always delegate to `Agent(model="haiku")`. Pass only errors back.
-- **Commits:** always delegate to `Agent(model="haiku")` with exact file list and commit message.
+Named agents (defined globally in `~/.claude/agents/`):
+
+- `explore` — codebase search spanning more than 3 queries
+- `research` — multi-step investigation, 5+ tool calls
+- `test-runner` — run tests in isolated context
+- `committer` — `git add` + `git commit` with caller-supplied files+message
+
+For implementation work (more than 2 files or running tests as part of the work), use raw `Agent(isolation="worktree", model=...)` so the model can be picked per task: `model="haiku"` for mechanical changes, `model="sonnet"` for design or reasoning.
+
+Never run tests or git commands directly — always delegate.
 
 ---
 

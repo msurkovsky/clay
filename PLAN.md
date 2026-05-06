@@ -38,7 +38,7 @@ Goal: replace the delegation table with real agents Claude can invoke by name. C
 
 - [x] **Slim `global/CLAUDE.md`.** Drop delegation table. Replace with named-agent pointer (`explore`, `research`, `test-runner`, `committer`) + raw `Agent(isolation="worktree", model=...)` guidance for implementation. Keep hard rules section.
 
-- [ ] **Mirror to `templates/project-CLAUDE.md`.** Same agent references; project-specific content stays.
+- [x] **Mirror to `templates/project-CLAUDE.md`.** Same agent references; project-specific content stays.
 
 - [ ] **Fix installer CLAUDE.md merge.** Currently writes to `claude-base.md` if `~/.claude/CLAUDE.md` exists and tells user to add `@import` manually — easy to skip. Auto-inject `@~/.claude/claude-base.md` line if missing, with marker comment so re-runs don't duplicate.
 
