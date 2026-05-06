@@ -32,6 +32,9 @@ if [ ! -d "$HOME/.claude/skills/gstack/bin" ]; then
   warn "gstack not installed."
   info "Install: git clone --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup --team"
   echo ""
+  if [ ! -t 0 ]; then
+    fail "Non-interactive install: gstack is required. Install it first."
+  fi
   read -rp "Continue without gstack? [y/N] " ans
   [[ "$ans" =~ ^[Yy]$ ]] || exit 1
 else
@@ -44,6 +47,9 @@ if [ ! -f "$CAVEMAN_HOOK" ]; then
   warn "caveman not installed."
   info "Install: https://github.com/juliusbrussee/caveman"
   echo ""
+  if [ ! -t 0 ]; then
+    fail "Non-interactive install: caveman is required. Install it first."
+  fi
   read -rp "Continue without caveman? [y/N] " ans
   [[ "$ans" =~ ^[Yy]$ ]] || exit 1
 else
@@ -113,16 +119,16 @@ else
       hooks: (
         ($existing.hooks // {}) as $eh |
         ($new.hooks // {}) as $nh |
-        {
-          PreToolUse:       (($eh.PreToolUse       // []) + ($nh.PreToolUse       // []) | unique_by(.hooks[0].command)),
-          SessionStart:     (($eh.SessionStart     // []) + ($nh.SessionStart     // []) | unique_by(.hooks[0].command)),
-          UserPromptSubmit: (($eh.UserPromptSubmit // []) + ($nh.UserPromptSubmit // []) | unique_by(.hooks[0].command))
-        }
+        ([$eh | keys, $nh | keys] | add | unique) as $all_keys |
+        $all_keys | reduce .[] as $k ({}; . + {
+          ($k): (($eh[$k] // []) + ($nh[$k] // []) | unique_by(.hooks[0].command))
+        })
       )
     }
   ' "$SETTINGS" "$NEW_SETTINGS")
+  [ -n "$MERGED" ] || fail "jq merge produced empty output — settings.json not written"
   cp "$SETTINGS" "$SETTINGS.bak"
-  echo "$MERGED" > "$SETTINGS"
+  printf '%s\n' "$MERGED" > "$SETTINGS"
   ok "~/.claude/settings.json merged (backup at settings.json.bak)"
 fi
 

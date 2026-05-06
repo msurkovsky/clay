@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "input=$(cat); firstline=$(printf '%s' \"$input\" | jq -r '.tool_input.command // \"\"' | head -1); if printf '%s' \"$firstline\" | grep -qE ' && | ; '; then if ! printf '%s' \"$firstline\" | grep -qE '^cd [^;]+ && [^;&]+$'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Compound bash command detected (&& or ;). Issue each as a separate Bash tool call instead.\"}}'; fi; fi"
+            "command": "input=$(cat); firstline=$(printf '%s' \"$input\" | jq -r '.tool_input.command // \"\"' | head -1); if printf '%s' \"$firstline\" | grep -qE '&&| \\&\\& | ; |;'; then if ! printf '%s' \"$firstline\" | grep -qE '^cd [^;]+ && [^;&]+$'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Compound bash command detected (&& or ;). Issue each as a separate Bash tool call instead.\"}}'; fi; fi"
           }
         ]
       },
